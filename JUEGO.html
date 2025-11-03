@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blink: The Card Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for a gaming/bold feel --><link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Blink (Blue, Red, Green, Red) - Casino/Poker Theme --><!-- Application Structure Plan: A single-screen, full-page "game" interface. The structure is task-oriented, focusing purely on the T/F activity. It features: 1. A central question display. 2. Two large, clickable "cards" (True/False) mirroring the experiment's red/blue decks. 3. A "reveal" area for the answer justification. 4. Navigation buttons (Prev/Next). This structure was chosen to be highly visual, creative, and simple for a presenter to control in a live classroom, directly matching the user's creative request. --><!-- Visualization & Content Choices: 
+        1. Report Info: T/F Questions (Image 3). Goal: Create an interactive classroom game. Viz/Method: An interactive UI with HTML/Tailwind/JS. The "True" card is blue (like the "safe" deck) and "False" is red (like the "risky" deck), styled as 3D-stacked "poker decks" on a rich green casino table background. Interaction: Presenter clicks the deck the student guesses. JS evaluates the choice. The clicked deck turns green (correct) or red (incorrect). The correct answer is always revealed (green) and the incorrect one is dimmed/red. A justification box appears below. Justification: This is far more creative and engaging for a live presentation than a simple quiz, and it thematically links the activity back to the core "Blink" experiment, now with a full casino game aesthetic.
+    --><!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. --><style>
+        body, html {
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Chivo Mono', monospace; /* Gaming/techy font */
+            background-color: #0c4a38; /* dark green for casino table */
+            background-image: radial-gradient(circle at center, rgba(12, 74, 56, 0.8) 0%, rgba(5, 46, 32, 0.9) 70%, rgba(0, 0, 0, 1) 100%);
+            background-size: cover;
+        }
+
+        .question-box, .justification-box {
+            background: linear-gradient(145deg, #1f2937, #111827); /* Darker gradient for boxes */
+            border: 2px solid;
+            border-image-slice: 1;
+            border-image-source: linear-gradient(45deg, #fbbf24, #f59e0b); /* Golden border */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5), inset 0 0 10px rgba(255,255,255,0.1);
+        }
+        .question-box { border-image-source: linear-gradient(45deg, #60a5fa, #3b82f6); } /* Blueish border for question */
+        .justification-box { border-image-source: linear-gradient(45deg, #a78bfa, #8b5cf6); } /* Purpleish border for justification */
+
+
+        .card {
+            position: relative;
+            background-color: #1f2937; /* gray-800 */
+            border: 2px solid;
+            border-radius: 0.75rem; /* rounded-xl */
+            transition: all 0.3s ease-in-out;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .card-content {
+            position: relative;
+            z-index: 5;
+            display: flex; /* For poker card layout */
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 1.5rem; /* Reduced padding to fit poker elements better */
+            min-height: 300px; /* Ensure a good minimum height */
+        }
+        
+        .card::before,
+        .card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #1f2937; /* gray-800 */
+            border: 2px solid;
+            border-radius: 0.75rem;
+            transition: all 0.3s ease-in-out;
+            z-index: -1;
+        }
+
+        .card::before {
+            transform: translate(4px, 4px);
+        }
+        .card::after {
+            transform: translate(8px, 8px);
+        }
+
+        #true-card, #true-card::before, #true-card::after {
+            border-color: #60a5fa; /* blue-400 */
+        }
+        #false-card, #false-card::before, #false-card::after {
+            border-color: #f87171; /* red-400 */
+        }
+
+        /* Poker text color adjustments */
+        #true-card .card-content span { color: #60a5fa; } /* blue-400 */
+        #false-card .card-content span { color: #f87171; } /* red-400 */
+        
+        /* Specific text color for poker suits, usually black/red for standard deck, but we keep the card theme colors */
+        #true-card .card-content .suit-main, #true-card .card-content .suit-corner { color: #60a5fa; }
+        #false-card .card-content .suit-main, #false-card .card-content .suit-corner { color: #f87171; }
+
+
+        .card:hover {
+            transform: scale(1.03) translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+        }
+        .card:hover::before { transform: translate(6px, 6px); }
+        .card:hover::after { transform: translate(12px, 12px); }
+
+
+        .card.correct, .card.correct::before, .card.correct::after {
+            border-color: #22c55e !important;
+            background-color: #064e3b !important; /* green-900 for dark mode */
+        }
+        .card.correct {
+            transform: scale(1.05);
+            box-shadow: 0 25px 50px -12px rgba(34, 197, 94, 0.7);
+        }
+        .card.correct .card-content span { color: #bbf7d0 !important; } /* green-200 */
+        .card.correct .card-content .suit-main, .card.correct .card-content .suit-corner { color: #86efac !important; }
+
+
+        .card.incorrect, .card.incorrect::before, .card.incorrect::after {
+            border-color: #ef4444 !important;
+            background-color: #7f1d1d !important; /* red-900 for dark mode */
+            opacity: 0.7;
+        }
+        .card.incorrect {
+            transform: scale(0.95);
+        }
+        .card.incorrect .card-content span { color: #fecaca !important; } /* red-200 */
+        .card.incorrect .card-content .suit-main, .card.incorrect .card-content .suit-corner { color: #fca5a5 !important; }
+
+
+        .card.dimmed {
+            opacity: 0.2; /* More dimmed for contrast on dark background */
+            cursor: not-allowed;
+        }
+        .card.dimmed:hover {
+            transform: none;
+            box-shadow: none;
+        }
+        .card.dimmed::before, .card.dimmed::after { transform: translate(4px, 4px); }
+
+        .card.reveal-correct, .card.reveal-correct::before, .card.reveal-correct::after {
+             border-color: #22c55e !important;
+             background-color: #064e3b !important; /* green-900 */
+        }
+        .card.reveal-correct {
+            transform: scale(1.05);
+            box-shadow: 0 25px 50px -12px rgba(34, 197, 94, 0.7);
+        }
+        .card.reveal-correct .card-content span { color: #bbf7d0 !important; } /* green-200 */
+        .card.reveal-correct .card-content .suit-main, .card.reveal-correct .card-content .suit-corner { color: #86efac !important; }
+
+
+        .no-click {
+            pointer-events: none;
+        }
+
+        #justification-box {
+            max-height: 0;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.4s ease-out;
+            overflow: hidden;
+        }
+        
+        #justification-box.show {
+            max-height: 500px;
+            opacity: 1;
+            transform: translateY(0);
+            padding: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .shuffle-animation {
+            animation: shuffle 0.5s ease-in-out;
+        }
+
+        @keyframes shuffle {
+            0% { transform: translateX(0) translateY(0) rotate(0deg); }
+            25% { transform: translateX(-5px) translateY(-5px) rotate(-2deg); }
+            75% { transform: translateX(5px) translateY(5px) rotate(2deg); }
+            100% { transform: translateX(0) translateY(0) rotate(0deg); }
+        }
+    </style>
+</head>
+<body class="text-gray-100 flex flex-col justify-center items-center p-4 md:p-8">
+
+    <div class="w-full max-w-4xl">
+        
+        <div class="question-box p-6 md:p-8 rounded-xl mb-6">
+            <div id="progress-text" class="text-sm font-semibold text-yellow-400 mb-2 text-center drop-shadow-lg">QUESTION 1 / 8</div>
+            <p id="question-text" class="text-xl md:text-2xl font-bold text-white text-center drop-shadow-lg" style="min-height: 100px;">
+                Loading question...
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 mb-6">
+            <div id="true-card" class="card">
+                <div class="card-content">
+                    <!-- Top-left corner --><div class="flex flex-col items-start leading-none">
+                        <span class="text-3xl md:text-4xl font-black">T</span>
+                        <span class="text-2xl md:text-3xl suit-corner">&spades;</span>
+                    </div>
+                    <!-- Center suit --><div class="text-7xl md:text-9xl font-black text-center opacity-60 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 suit-main">&spades;</div>
+                    <!-- Bottom-right corner --><div class="flex flex-col items-end leading-none self-end transform rotate-180">
+                        <span class="text-3xl md:text-4xl font-black">T</span>
+                        <span class="text-2xl md:text-3xl suit-corner">&spades;</span>
+                    </div>
+                </div>
+            </div>
+            <div id="false-card" class="card">
+                <div class="card-content">
+                    <!-- Top-left corner --><div class="flex flex-col items-start leading-none">
+                        <span class="text-3xl md:text-4xl font-black">F</span>
+                        <span class="text-2xl md:text-3xl suit-corner">&hearts;</span>
+                    </div>
+                    <!-- Center suit --><div class="text-7xl md:text-9xl font-black text-center opacity-60 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 suit-main">&hearts;</div>
+                    <!-- Bottom-right corner --><div class="flex flex-col items-end leading-none self-end transform rotate-180">
+                        <span class="text-3xl md:text-4xl font-black">F</span>
+                        <span class="text-2xl md:text-3xl suit-corner">&hearts;</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="justification-box" class="justification-box rounded-lg w-full">
+            <strong id="answer-text" class="block text-xl md:text-2xl font-bold mb-3 drop-shadow-lg"></strong>
+            <p id="justification-text" class="text-gray-200 text-base md:text-lg drop-shadow-md" style="white-space: pre-wrap;"></p>
+        </div>
+
+    </div>
+
+    <div class="flex justify-between w-full max-w-4xl mt-8">
+        <button id="prev-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+            Previous
+        </button>
+        <button id="next-btn" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
+            Next
+        </button>
+    </div>
+
+    <script>
+        const quizData = [
+            {
+                statement: "In the experiment with the red and blue decks of cards, most people had some idea of what was happening after fifty cards.",
+                answer: true,
+                justification: "The text states, \"after we've turned over about fifty cards, most of us start to develop a **hunch** about what's going on.\" (Page 98, lines 18-20). A \"hunch\" is \"some idea.\""
+            },
+            {
+                statement: "People became suspicious of the red deck of cards even before they could explain why.",
+                answer: true,
+                justification: "The text explains that players started \"generating **stress responses** to the red decks by the **tenth card**\" (Page 98, lines 32-34). However, they could only \"explain exactly why\" after about **eighty cards** (Page 98, lines 20-22). Their bodies knew the red decks were bad long before their conscious minds did."
+            },
+            {
+                statement: "According to the reading, the unconscious brain works more slowly than the conscious brain.",
+                answer: false,
+                justification: "The text says the *conscious* strategy is \"**slow**, and it needs a lot of information\" (Page 99, line 48). The unconscious strategy \"starts to work after **ten cards**\" (Page 99, line 51), which is much faster."
+            },
+            {
+                statement: "Most people make all of their decisions in either one mode or the other, not both.",
+                answer: false,
+                justification: "The text quotes psychologist Timothy D. Wilson, who says \"we **toggle back and forth** between our conscious and the unconscious modes of thinking, depending on the situation.\" (Page 99, lines 81-84)"
+            },
+            {
+                statement: "The decision to jump out of the way of a moving truck is probably an unconscious one.",
+                answer: true,
+                justification: "The text describes this exact scenario (Page 99, lines 69-71) and explains it's possible because we have an \"apparatus that's capable of making **very quick judgments**\" (Page 99, lines 74-76). This is the \"adaptive unconscious\" at work."
+            },
+            {
+                statement: "The sayings in the last paragraph of the article all urge people to think carefully before making a decision.",
+                answer: true,
+                justification: "The sayings listed are: \"Haste makes waste,\" \"Look before you leap,\" and \"Stop and think.\" (Page 99, lines 116-117). All of these advise caution and careful thought, not snap judgments."
+            },
+            {
+                statement: "The reading suggests that we underestimate the value of snap judgments.",
+                answer: true,
+                justification: "The text says, \"We really only trust conscious decision-making\" (Page 99, lines 120-121). It then argues that \"decisions made very quickly can be **every bit as good** as decisions made cautiously and deliberately\" (Page 99, lines 126-128). This implies we underestimate them."
+            },
+            {
+                statement: "Our brains do not work well when information is limited.",
+                answer: false,
+                justification: "The text gives several examples of the brain working well with limited information. \n1. The \"adaptive unconscious\" is described as \"capable of making **very quick judgments** based on **very little information**.\" (Page 99, lines 75-77). \n2. The psychologist who could analyze a teacher's effectiveness from just a \"silent **two-second video clip**.\" (Page 99, lines 101-105)."
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+
+        const questionTextEl = document.getElementById('question-text');
+        const progressTextEl = document.getElementById('progress-text');
+        const trueCardEl = document.getElementById('true-card');
+        const falseCardEl = document.getElementById('false-card');
+        const justificationBoxEl = document.getElementById('justification-box');
+        const answerTextEl = document.getElementById('answer-text');
+        const justificationTextEl = document.getElementById('justification-text');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+
+        // Optional: Audio elements
+        // const shuffleSound = new Audio('path/to/shuffle_sound.mp3'); // You'd need to provide sound files
+        // const correctSound = new Audio('path/to/correct_sound.mp3');
+        // const incorrectSound = new Audio('path/to/incorrect_sound.mp3');
+
+        function loadQuestion(index) {
+            const q = quizData[index];
+            questionTextEl.innerText = q.statement;
+            progressTextEl.innerText = `QUESTION ${index + 1} / ${quizData.length}`;
+            
+            // Add shuffle animation
+            trueCardEl.classList.add('shuffle-animation');
+            falseCardEl.classList.add('shuffle-animation');
+            // shuffleSound.play(); // Play shuffle sound if enabled
+
+            // Remove animation after it completes
+            setTimeout(() => {
+                trueCardEl.classList.remove('shuffle-animation');
+                falseCardEl.classList.remove('shuffle-animation');
+                resetCards(); // Reset cards *after* animation finishes
+            }, 500); // Match animation duration
+            
+            prevBtn.disabled = index === 0;
+            nextBtn.disabled = index === (quizData.length - 1);
+        }
+
+        function resetCards() {
+            justificationBoxEl.classList.remove('show');
+            
+            // Re-apply original classes to reset all states
+            trueCardEl.className = 'card'; 
+            falseCardEl.className = 'card';
+            
+            // Make cards clickable again
+            trueCardEl.classList.remove('no-click');
+            falseCardEl.classList.remove('no-click');
+        }
+
+        function checkAnswer(choice) {
+            const q = quizData[currentQuestionIndex];
+            const isCorrect = (choice === q.answer);
+            const chosenCard = choice ? trueCardEl : falseCardEl;
+            const otherCard = choice ? falseCardEl : trueCardEl;
+
+            // Disable further clicks
+            trueCardEl.classList.add('no-click');
+            falseCardEl.classList.add('no-click');
+
+            if (isCorrect) {
+                chosenCard.classList.add('correct');
+                otherCard.classList.add('dimmed');
+                answerTextEl.innerText = "Correct!";
+                answerTextEl.className = "block text-xl md:text-2xl font-bold mb-3 text-green-400 drop-shadow-lg";
+                // correctSound.play(); // Play correct sound if enabled
+            } else {
+                chosenCard.classList.add('incorrect');
+                otherCard.classList.add('reveal-correct'); // Make the correct one glow green
+                answerTextEl.innerText = `Incorrect. The answer was ${q.answer ? 'True' : 'False'}.`;
+                answerTextEl.className = "block text-xl md:text-2xl font-bold mb-3 text-red-400 drop-shadow-lg";
+                // incorrectSound.play(); // Play incorrect sound if enabled
+            }
+
+            justificationTextEl.innerHTML = q.justification.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            justificationBoxEl.classList.add('show');
+        }
+
+        trueCardEl.addEventListener('click', () => checkAnswer(true));
+        falseCardEl.addEventListener('click', () => checkAnswer(false));
+
+        nextBtn.addEventListener('click', () => {
+            if (currentQuestionIndex < quizData.length - 1) {
+                currentQuestionIndex++;
+                loadQuestion(currentQuestionIndex);
+            }
+        });
+
+        prevBtn.addEventListener('click', () => {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                loadQuestion(currentQuestionIndex);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadQuestion(0);
+        });
+
+    </script>
+</body>
+</html>
+
